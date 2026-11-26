@@ -55,6 +55,10 @@ docker compose up -d postgres
 
 Copy `example.env` if you run tools outside Compose. Browser API URL stays `http://localhost:8003` even when frontend runs in Docker (cookies + CORS are set for host ports).
 
+## Deploy (free)
+
+Vercel (frontend + FastAPI backend) + Neon Postgres + Vercel Blob for images — see [DEPLOY.md](DEPLOY.md).
+
 ## Notes
 
 - UI language is Persian (FA); design is unchanged from the original portal.

@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from typing import List
 
@@ -26,8 +27,14 @@ class Settings(BaseSettings):
     SEED_ADMIN_PASSWORD: str = "Admin123!@#"
 
     UPLOAD_DIR: str = "uploads"
+    # When set (Vercel injects it after connecting a Blob store), images go to Vercel Blob.
+    BLOB_READ_WRITE_TOKEN: str = ""
 
     RATE_SYNC_ENABLED: bool = True
+    # "loop" = background task (long-running server), "on_demand" = refresh when /rates is
+    # requested and data is stale (serverless). "auto" picks on_demand on Vercel.
+    RATE_SYNC_MODE: str = "auto"
+    RATE_SYNC_ON_DEMAND_TIMEOUT_SECONDS: float = 8.0
     RATE_SYNC_INTERVAL_SECONDS: int = 30
     RATE_SYNC_STALE_AFTER_SECONDS: int = 90
     RATE_SYNC_FAILURE_BACKOFF_MAX_SECONDS: int = 300
@@ -48,6 +55,17 @@ class Settings(BaseSettings):
     @property
     def cors_origins(self) -> List[str]:
         return [o.strip() for o in self.BACKEND_CORS_ORIGINS.split(",") if o.strip()]
+
+    @property
+    def is_serverless(self) -> bool:
+        return bool(os.environ.get("VERCEL"))
+
+    @property
+    def rate_sync_mode(self) -> str:
+        mode = self.RATE_SYNC_MODE.strip().lower()
+        if mode in {"loop", "on_demand"}:
+            return mode
+        return "on_demand" if self.is_serverless else "loop"
 
     @property
     def is_production(self) -> bool:

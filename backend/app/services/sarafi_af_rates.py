@@ -150,9 +150,20 @@ class SarafiAfRate:
     sort_order: int
 
 
+# Current layout: <td class="... rate-value is-buy">66.80</td>; legacy: <b class="buyRate">66.80</b>.
+_RATE_CELL = {
+    side: re.compile(
+        rf'class="[^"]*\b(?:{side}Rate|is-{side})\b[^"]*">\s*([^<]+?)\s*<',
+        re.IGNORECASE,
+    )
+    for side in ("buy", "sell")
+}
+
+
 def parse_market_rates(html: str, source: RateSourceConfig) -> list[SarafiAfRate]:
+    # Current layout: <table class="table ... table-rates ...">; legacy: "homeRates exchangeRatesTable".
     table_match = re.search(
-        r'<table class="homeRates exchangeRatesTable[^>]*>.*?<tbody>(.*?)</tbody>',
+        r'<table class="[^"]*(?:\btable-rates\b|homeRates exchangeRatesTable)[^"]*"[^>]*>.*?<tbody>(.*?)</tbody>',
         html,
         re.DOTALL | re.IGNORECASE,
     )
@@ -161,10 +172,10 @@ def parse_market_rates(html: str, source: RateSourceConfig) -> list[SarafiAfRate
 
     market_path = f"/exchange-rates/{source.slug}"
     rows: list[SarafiAfRate] = []
-    for index, row_html in enumerate(re.findall(r"<tr>(.*?)</tr>", table_match.group(1), re.DOTALL)):
+    for index, row_html in enumerate(re.findall(r"<tr[^>]*>(.*?)</tr>", table_match.group(1), re.DOTALL)):
         code_match = re.search(rf"{re.escape(market_path)}/([A-Z]+)-AFN", row_html)
-        buy_match = re.search(r'class="buyRate">([^<]+)</b>', row_html)
-        sell_match = re.search(r'class="sellRate">([^<]+)</b>', row_html)
+        buy_match = _RATE_CELL["buy"].search(row_html)
+        sell_match = _RATE_CELL["sell"].search(row_html)
         if not code_match or not buy_match or not sell_match:
             continue
 

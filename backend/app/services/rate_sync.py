@@ -187,6 +187,50 @@ async def run_rate_sync(source_key: str | None = None) -> dict:
     return {"ok": all(item.get("ok") for item in results), "results": results}
 
 
+_on_demand_locks: dict[str, asyncio.Lock] = {}
+
+
+async def refresh_rates_if_stale(source_key: str) -> None:
+    """Serverless replacement for the background loop.
+
+    Called from the public rates endpoint: if this instance has not synced the source
+    recently, fetch fresh rates (bounded by a timeout). On failure or timeout the
+    endpoint keeps serving whatever is cached in the database.
+    """
+    if not settings.RATE_SYNC_ENABLED or settings.rate_sync_mode != "on_demand":
+        return
+    status = sync_status_by_source.get(source_key)
+    if status is None:
+        return
+    now = datetime.now(UTC)
+    if not compute_is_stale(status.last_success_at, now, settings.RATE_SYNC_INTERVAL_SECONDS):
+        return
+    # Back off after failures so a broken upstream doesn't slow every request.
+    if status.consecutive_failures and status.last_attempt_at is not None:
+        delay = compute_backoff_delay(
+            status.consecutive_failures,
+            settings.RATE_SYNC_INTERVAL_SECONDS,
+            settings.RATE_SYNC_FAILURE_BACKOFF_MAX_SECONDS,
+        )
+        if (now - status.last_attempt_at).total_seconds() < delay:
+            return
+
+    lock = _on_demand_locks.setdefault(source_key, asyncio.Lock())
+    if lock.locked():
+        return  # another request on this instance is already refreshing
+    async with lock:
+        try:
+            await asyncio.wait_for(
+                run_rate_sync(source_key),
+                timeout=settings.RATE_SYNC_ON_DEMAND_TIMEOUT_SECONDS,
+            )
+        except asyncio.TimeoutError:
+            status.consecutive_failures += 1
+            status.last_error = "on-demand sync timed out"
+            status.is_running = False
+            logger.warning("On-demand rate sync timed out for %s", source_key)
+
+
 async def rate_sync_loop() -> None:
     if not settings.RATE_SYNC_ENABLED:
         logger.info("Rate sync disabled")

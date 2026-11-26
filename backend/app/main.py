@@ -9,13 +9,13 @@ from fastapi.staticfiles import StaticFiles
 from app.api.v1 import api_router
 from app.core.config import settings
 from app.services.rate_sync import rate_sync_loop
-from app.services.uploads import upload_dir
+from app.services.uploads import upload_dir, use_blob_storage
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     sync_task: asyncio.Task | None = None
-    if settings.RATE_SYNC_ENABLED:
+    if settings.RATE_SYNC_ENABLED and settings.rate_sync_mode == "loop":
         sync_task = asyncio.create_task(rate_sync_loop())
     yield
     if sync_task is not None:
@@ -58,7 +58,9 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 
 
 app.include_router(api_router)
-app.mount("/uploads", StaticFiles(directory=str(upload_dir())), name="uploads")
+# Local disk uploads only; on Vercel the filesystem is read-only and images live in Blob.
+if not use_blob_storage() and not settings.is_serverless:
+    app.mount("/uploads", StaticFiles(directory=str(upload_dir())), name="uploads")
 
 
 @app.get("/api/health")

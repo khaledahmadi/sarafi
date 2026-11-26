@@ -2,7 +2,7 @@ from io import BytesIO
 
 from starlette.datastructures import Headers, UploadFile
 
-from app.services.uploads import save_image, sniff_image
+from app.services.uploads import is_safe_upload_src, save_image, sniff_image
 
 
 PNG_HEADER = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
@@ -30,3 +30,43 @@ def test_save_image_writes_png(tmp_path, monkeypatch) -> None:
     saved = tmp_path / "editor" / filename
     assert saved.is_file()
     assert saved.read_bytes().startswith(b"\x89PNG")
+
+
+def test_save_image_uses_vercel_blob_when_token_set(monkeypatch) -> None:
+    import httpx
+
+    calls: dict = {}
+
+    def fake_put(url, params, content, headers, timeout):
+        calls.update(url=url, params=params, content=content, headers=headers)
+        return httpx.Response(
+            200,
+            json={"url": f"https://abc123.public.blob.vercel-storage.com/{params['pathname']}"},
+        )
+
+    monkeypatch.setattr("app.services.uploads.settings.BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_abc123_secret")
+    monkeypatch.setattr("app.services.uploads.httpx.put", fake_put)
+    upload = UploadFile(file=BytesIO(PNG_HEADER), filename="c.png", headers=Headers({"content-type": "image/png"}))
+    result = save_image(upload)
+
+    assert result["ok"] is True
+    url = result["data"]["url"]
+    assert url.startswith("https://abc123.public.blob.vercel-storage.com/editor/")
+    assert calls["params"]["pathname"].startswith("editor/")
+    assert calls["headers"]["x-vercel-blob-store-id"] == "abc123"
+    assert calls["headers"]["x-vercel-blob-access"] == "public"
+    assert calls["headers"]["x-content-type"] == "image/png"
+    assert is_safe_upload_src(url)
+
+
+def test_save_image_blob_failure_returns_error(monkeypatch) -> None:
+    import httpx
+
+    monkeypatch.setattr("app.services.uploads.settings.BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_abc123_secret")
+    monkeypatch.setattr(
+        "app.services.uploads.httpx.put",
+        lambda *a, **k: httpx.Response(403, json={"error": {"code": "forbidden"}}),
+    )
+    upload = UploadFile(file=BytesIO(PNG_HEADER), filename="c.png", headers=Headers({"content-type": "image/png"}))
+    result = save_image(upload)
+    assert result["ok"] is False

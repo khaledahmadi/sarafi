@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -23,6 +24,7 @@ from app.services import contact as contact_service
 from app.services import faqs as faqs_service
 from app.services import feedback as feedback_service
 from app.services import currencies as currencies_service
+from app.services.rate_sync import refresh_rates_if_stale
 from app.services import services_catalog as services_service
 from app.services import settings as settings_service
 
@@ -30,12 +32,18 @@ router = APIRouter(tags=["public"])
 
 
 @router.get("/rates", response_model=list[CurrencyPublicOut])
-def list_rates(
+async def list_rates(
     db: Session = Depends(get_db),
     source: str = Query(default="sarai_shahzada"),
 ) -> list[CurrencyPublicOut]:
-    rows = currencies_service.list_active_currencies(db, rate_source=normalize_rate_source(source))
-    return [CurrencyPublicOut.model_validate(r) for r in rows]
+    rate_source = normalize_rate_source(source)
+    await refresh_rates_if_stale(rate_source)
+
+    def _load() -> list[CurrencyPublicOut]:
+        rows = currencies_service.list_active_currencies(db, rate_source=rate_source)
+        return [CurrencyPublicOut.model_validate(r) for r in rows]
+
+    return await run_in_threadpool(_load)
 
 
 @router.get("/services", response_model=list[ServicePublicOut])
