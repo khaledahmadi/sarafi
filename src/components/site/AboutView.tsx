@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { PageHero, SectionHeading } from "@/components/site/Sections";
 import { pickLocalized, useLocale } from "@/i18n";
+import { telHref } from "@/lib/whatsapp";
 
 const valueIcons = [ShieldCheck, TrendingUp, Users, Handshake];
 
@@ -155,7 +156,7 @@ export function AboutView({
                   </span>
                   <div>
                     <p className="text-xs text-muted-foreground">{t("common.phone")}</p>
-                    <a href={`tel:${phone.replace(/\s/g, "")}`} className="mt-0.5 block font-semibold" dir="ltr">
+                    <a href={telHref(phone)} className="mt-0.5 block font-semibold" dir="ltr">
                       {phone}
                     </a>
                   </div>

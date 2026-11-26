@@ -19,6 +19,7 @@ import { filterFaqs } from "@/lib/faq-page";
 import { faqsQuery } from "@/lib/queries";
 import { pickLocalized, useLocale } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { telHref } from "@/lib/whatsapp";
 
 export function FaqView() {
   const { data: faqs } = useSuspenseQuery(faqsQuery);
@@ -208,7 +209,7 @@ export function FaqView() {
                     </span>
                     <div>
                       <p className="text-xs text-muted-foreground">{t("common.phone")}</p>
-                      <a href={`tel:${phone.replace(/\s/g, "")}`} className="mt-0.5 block font-semibold" dir="ltr">
+                      <a href={telHref(phone)} className="mt-0.5 block font-semibold" dir="ltr">
                         {phone}
                       </a>
                     </div>

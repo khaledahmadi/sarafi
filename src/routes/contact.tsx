@@ -10,6 +10,7 @@ import { settingsQuery } from "@/lib/queries";
 import { useSiteSettings } from "@/hooks/use-settings";
 import { useLocale } from "@/i18n";
 import { pageMeta, resolvePageLocale } from "@/i18n/meta";
+import { telHref, whatsappDigits } from "@/lib/whatsapp";
 
 export const Route = createFileRoute("/contact")({
   loader: async ({ context }) => {
@@ -26,7 +27,7 @@ function ContactPage() {
   const { get } = useSiteSettings();
   const { t, dir } = useLocale();
   const phone = get("contact.phone");
-  const whatsapp = get("contact.whatsapp").replace(/[^\d]/g, "");
+  const whatsapp = whatsappDigits(get("contact.whatsapp"));
   const email = get("contact.email");
   const address = get("contact.address");
   const hours = get("contact.hours");
@@ -68,7 +69,7 @@ function ContactPage() {
   }
 
   const cards = [
-    { icon: Phone, label: t("common.phone"), value: phone, href: `tel:${phone}`, valueDir: "ltr" as const },
+    { icon: Phone, label: t("common.phone"), value: phone, href: telHref(phone), valueDir: "ltr" as const },
     {
       icon: MessageCircle,
       label: t("contact.whatsapp"),

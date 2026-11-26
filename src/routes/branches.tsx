@@ -6,6 +6,7 @@ import { PageHero } from "@/components/site/Sections";
 import { useSiteSettings } from "@/hooks/use-settings";
 import { pickLocalized, useLocale } from "@/i18n";
 import { pageMeta, resolvePageLocale } from "@/i18n/meta";
+import { telHref, whatsappDigits } from "@/lib/whatsapp";
 
 export const Route = createFileRoute("/branches")({
   loader: async ({ context }) => {
@@ -65,7 +66,7 @@ function BranchesPage() {
               {branch.phone && (
                 <li className="flex items-center gap-2">
                   <Phone className="size-4 text-accent" />
-                  <a href={`tel:${branch.phone.replace(/\s/g, "")}`} dir="ltr">
+                  <a href={telHref(branch.phone)} dir="ltr">
                     {branch.phone}
                   </a>
                 </li>
@@ -74,7 +75,7 @@ function BranchesPage() {
                 <li className="flex items-center gap-2">
                   <MessageCircle className="size-4 text-accent" />
                   <a
-                    href={`https://wa.me/${branch.whatsapp.replace(/[^\d]/g, "")}`}
+                    href={`https://wa.me/${whatsappDigits(branch.whatsapp)}`}
                     target="_blank"
                     rel="noreferrer"
                     dir="ltr"
