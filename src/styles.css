@@ -504,3 +504,35 @@
     animation: none !important;
   }
 }
+
+
+/* Live rates: brief highlight on a rate that just moved. */
+@keyframes rate-flash {
+  0% {
+    background-color: var(--flash-color);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.rate-flash-up,
+.rate-flash-down {
+  animation: rate-flash 4s ease-out;
+}
+
+.rate-flash-up {
+  --flash-color: color-mix(in oklch, var(--success) 22%, transparent);
+}
+
+.rate-flash-down {
+  --flash-color: color-mix(in oklch, var(--destructive) 18%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rate-flash-up,
+  .rate-flash-down {
+    animation: none;
+    background-color: var(--flash-color);
+  }
+}

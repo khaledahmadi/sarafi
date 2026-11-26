@@ -1,6 +1,8 @@
+import { ArrowDown, ArrowUp } from "lucide-react";
+import { LiveIndicator } from "@/components/site/LiveIndicator";
 import { RateSourcePicker } from "@/components/site/RateSourcePicker";
 import { useRateSource } from "@/hooks/use-rate-source";
-import { useLiveRates } from "@/hooks/use-live-rates";
+import { useLiveRates, type LiveRatesState } from "@/hooks/use-live-rates";
 import { getRateSourceLabel } from "@/lib/rate-sources";
 import { site } from "@/lib/site";
 import type { RateSourceId } from "@/lib/rate-sources";
@@ -23,17 +25,24 @@ export function RateTable({
   compact = false,
   showLiveLabel = true,
   showSourcePicker = true,
+  liveNotice,
+  live,
 }: {
   rates: Rate[];
   source: RateSourceId;
   compact?: boolean;
   showLiveLabel?: boolean;
   showSourcePicker?: boolean;
+  /** Optional line under the LIVE badge (e.g. the CMS "rates update live" notice). */
+  liveNotice?: string | undefined;
+  /** Live state from a parent that already polls (avoids a second poller). */
+  live?: LiveRatesState | undefined;
 }) {
   const { setSource } = useRateSource();
   const { locale, t, n, time } = useLocale();
   const visible = compact ? rates.slice(0, 6) : rates;
-  const { changed, lastEventAt, connected } = useLiveRates(source);
+  const own = useLiveRates(source, { enabled: !live });
+  const { changed, lastCheckedAt, connected } = live ?? own;
   const sourceLabel = getRateSourceLabel(source, locale);
 
   return (
@@ -44,21 +53,12 @@ export function RateTable({
         </div>
       )}
       {showLiveLabel && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary/60 px-4 py-2.5 text-xs">
-          <span className="inline-flex items-center gap-2 font-semibold">
-            <span
-              className={`inline-block size-2 rounded-full ${
-                connected ? "animate-pulse bg-success" : "bg-muted-foreground/50"
-              }`}
-            />
-            {connected ? t("rates.liveRates", { source: sourceLabel }) : t("rates.connecting")}
-          </span>
-          {lastEventAt && (
-            <span className="text-muted-foreground">
-              {t("rates.lastChange")} {time(lastEventAt)}
-            </span>
-          )}
-        </div>
+        <LiveIndicator
+          connected={connected}
+          lastCheckedAt={lastCheckedAt}
+          sourceLabel={sourceLabel}
+          notice={liveNotice}
+        />
       )}
       <div className="overflow-x-auto">
         <table className="w-full text-start text-sm">
@@ -76,27 +76,43 @@ export function RateTable({
             </tr>
           </thead>
           <tbody>
-            {visible.map((rate) => (
-              <tr
-                key={rate.code}
-                className={`border-t border-border transition-colors duration-500 ${
-                  changed.includes(rate.code) ? "bg-accent/20" : "even:bg-secondary/50"
-                }`}
-              >
-                <td className="px-4 py-3.5 font-medium">
-                  <span className="me-2">{rate.flag}</span>
-                  {pickLocalized(rate, "name", locale)}
-                </td>
-                <td className="px-4 py-3.5 font-mono text-xs text-muted-foreground" dir="ltr">
-                  {rate.code}
-                </td>
-                <td className="px-4 py-3.5 font-semibold text-success">{n(rate.buy_rate)}</td>
-                <td className="px-4 py-3.5 font-semibold text-destructive">{n(rate.sell_rate)}</td>
-                <td className="hidden px-4 py-3.5 text-xs text-muted-foreground sm:table-cell">
-                  {time(rate.updated_at)}
-                </td>
-              </tr>
-            ))}
+            {visible.map((rate) => {
+              const move = changed[rate.code];
+              const Arrow = move === "up" ? ArrowUp : ArrowDown;
+              return (
+                <tr
+                  key={move ? `${rate.code}-${move}-${rate.updated_at}` : rate.code}
+                  className={`border-t border-border even:bg-secondary/50 ${
+                    move === "up" ? "rate-flash-up" : move === "down" ? "rate-flash-down" : ""
+                  }`}
+                >
+                  <td className="px-4 py-3.5 font-medium">
+                    <span className="me-2">{rate.flag}</span>
+                    {pickLocalized(rate, "name", locale)}
+                  </td>
+                  <td className="px-4 py-3.5 font-mono text-xs text-muted-foreground" dir="ltr">
+                    {rate.code}
+                  </td>
+                  <td className="px-4 py-3.5 font-semibold text-success">
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                      {n(rate.buy_rate)}
+                      {move && (
+                        <Arrow
+                          className={`size-3.5 ${move === "up" ? "text-success" : "text-destructive"}`}
+                          aria-label={t(move === "up" ? "rates.rateUp" : "rates.rateDown")}
+                        />
+                      )}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3.5 font-semibold text-destructive">
+                    <span className="tabular-nums">{n(rate.sell_rate)}</span>
+                  </td>
+                  <td className="hidden px-4 py-3.5 text-xs text-muted-foreground sm:table-cell">
+                    {time(rate.updated_at)}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { CurrencyConverter } from "@/components/site/CurrencyConverter";
+import { LiveBadge } from "@/components/site/LiveIndicator";
+import type { LiveRatesState } from "@/hooks/use-live-rates";
 import { RateSourcePicker } from "@/components/site/RateSourcePicker";
 import type { RateSourceId } from "@/lib/rate-sources";
 import { cn } from "@/lib/utils";
@@ -20,6 +22,7 @@ export function RatesCalculatorCard({
   footer,
   className,
   compact = false,
+  live,
 }: {
   rates: Rate[];
   source: RateSourceId;
@@ -27,6 +30,8 @@ export function RatesCalculatorCard({
   footer?: ReactNode;
   className?: string;
   compact?: boolean;
+  /** When given, shows a LIVE badge with "updated N s ago" above the market tabs. */
+  live?: LiveRatesState | undefined;
 }) {
   return (
     <div
@@ -41,6 +46,13 @@ export function RatesCalculatorCard({
           compact ? "px-2.5 py-2" : "px-3 py-3 sm:px-4 sm:py-3.5",
         )}
       >
+        {live ? (
+          <LiveBadge
+            connected={live.connected}
+            lastCheckedAt={live.lastCheckedAt}
+            className={compact ? "mb-2 px-0.5" : "mb-3"}
+          />
+        ) : null}
         <RateSourcePicker
           value={source}
           onChange={onSourceChange}

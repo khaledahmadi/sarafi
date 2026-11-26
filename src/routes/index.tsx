@@ -17,6 +17,7 @@ import {
 import { ratesQuery, servicesQuery, articlesQuery, settingsQuery, branchesQuery, prefetchRateSources } from "@/lib/queries";
 import { useRateSource } from "@/hooks/use-rate-source";
 import { useRates } from "@/hooks/use-rates";
+import { useLiveRates } from "@/hooks/use-live-rates";
 import { RateTable } from "@/components/site/RateTable";
 import { RatesCalculatorCard } from "@/components/site/RatesCalculatorCard";
 import { SectionHeading } from "@/components/site/Sections";
@@ -61,6 +62,7 @@ const advantageIcons = [Timer, ShieldCheck, BadgePercent, Globe2];
 function Index() {
   const { source, setSource } = useRateSource();
   const { data: rates = [], isFetching: ratesFetching } = useRates(source);
+  const live = useLiveRates(source);
   const { data: services } = useSuspenseQuery(servicesQuery);
   const { data: articles } = useSuspenseQuery(articlesQuery);
   const { get } = useSiteSettings();
@@ -129,6 +131,7 @@ function Index() {
             )}
           >
             <RatesCalculatorCard
+              live={live}
               rates={rates}
               source={source}
               onSourceChange={setSource}
@@ -147,12 +150,14 @@ function Index() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 py-8">
-        <div className="flex items-center justify-center gap-2 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm font-semibold text-foreground">
-          <span className="inline-block size-2 animate-pulse rounded-full bg-success" />
-          {get("home.live_rates_notice")}
-        </div>
-        <div className={cn("mt-6 transition-opacity duration-200", ratesFetching && "opacity-80")}>
-          <RateTable rates={rates} source={source} compact showLiveLabel={false} />
+        <div className={cn("transition-opacity duration-200", ratesFetching && "opacity-80")}>
+          <RateTable
+            rates={rates}
+            source={source}
+            compact
+            live={live}
+            liveNotice={get("home.live_rates_notice")}
+          />
           <div className="mt-4 text-center">
             <Link
               to="/rates"
