@@ -1,4 +1,5 @@
 import logging
+import os
 import re
 import secrets
 import time
@@ -33,8 +34,20 @@ _MAGIC_TYPES: list[tuple[bytes, str, str]] = [
 ]
 
 
+def blob_token() -> str:
+    """BLOB_READ_WRITE_TOKEN, or a prefixed variant (e.g. MYSTORE_BLOB_READ_WRITE_TOKEN)
+    that Vercel creates when a Blob store is connected with a custom env prefix."""
+    token = settings.BLOB_READ_WRITE_TOKEN.strip()
+    if token:
+        return token
+    for name, value in sorted(os.environ.items()):
+        if name.endswith("_BLOB_READ_WRITE_TOKEN") and value.strip().startswith("vercel_blob_rw_"):
+            return value.strip()
+    return ""
+
+
 def use_blob_storage() -> bool:
-    return bool(settings.BLOB_READ_WRITE_TOKEN.strip())
+    return bool(blob_token())
 
 
 def upload_dir() -> Path:
@@ -104,7 +117,7 @@ def save_image(file: UploadFile) -> dict:
 
 def _put_blob(pathname: str, data: bytes, content_type: str) -> str:
     """Upload a public file to Vercel Blob (same wire format as the @vercel/blob SDK)."""
-    token = settings.BLOB_READ_WRITE_TOKEN.strip()
+    token = blob_token()
     parts = token.split("_")
     store_id = parts[3] if len(parts) > 4 else ""
     headers = {

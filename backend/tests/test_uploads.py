@@ -78,3 +78,11 @@ def test_save_image_on_vercel_without_blob_token_fails_cleanly(monkeypatch) -> N
     upload = UploadFile(file=BytesIO(PNG_HEADER), filename="c.png", headers=Headers({"content-type": "image/png"}))
     result = save_image(upload)
     assert result == {"ok": False, "message": "media.uploadFailed"}
+
+
+def test_blob_token_accepts_prefixed_env_name(monkeypatch) -> None:
+    from app.services.uploads import blob_token
+
+    monkeypatch.setattr("app.services.uploads.settings.BLOB_READ_WRITE_TOKEN", "")
+    monkeypatch.setenv("SARAFI_BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_abc123_secret")
+    assert blob_token() == "vercel_blob_rw_abc123_secret"
