@@ -88,8 +88,17 @@ def save_image(file: UploadFile) -> dict:
             return fail_result("media.uploadFailed")
         return ok_result({"url": url})
 
-    dest = upload_dir() / EDITOR_SUBDIR / filename
-    dest.write_bytes(data)
+    if settings.is_serverless:
+        # Serverless filesystems are read-only; images must go to Vercel Blob.
+        logger.error("Image upload needs BLOB_READ_WRITE_TOKEN on Vercel (connect a Blob store)")
+        return fail_result("media.uploadFailed")
+
+    try:
+        dest = upload_dir() / EDITOR_SUBDIR / filename
+        dest.write_bytes(data)
+    except OSError as exc:
+        logger.error("Could not write upload to %s: %s", settings.UPLOAD_DIR, exc)
+        return fail_result("media.uploadFailed")
     return ok_result({"url": f"{UPLOAD_URL_PREFIX}{filename}"})
 
 

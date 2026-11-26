@@ -70,3 +70,11 @@ def test_save_image_blob_failure_returns_error(monkeypatch) -> None:
     upload = UploadFile(file=BytesIO(PNG_HEADER), filename="c.png", headers=Headers({"content-type": "image/png"}))
     result = save_image(upload)
     assert result["ok"] is False
+
+
+def test_save_image_on_vercel_without_blob_token_fails_cleanly(monkeypatch) -> None:
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setattr("app.services.uploads.settings.BLOB_READ_WRITE_TOKEN", "")
+    upload = UploadFile(file=BytesIO(PNG_HEADER), filename="c.png", headers=Headers({"content-type": "image/png"}))
+    result = save_image(upload)
+    assert result == {"ok": False, "message": "media.uploadFailed"}
